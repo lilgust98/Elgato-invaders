@@ -15,7 +15,6 @@ window.GAME_ASSETS = {
   gameOverImage: "./assets/images/gameover.jpg",
   gameOverAudio: "./assets/audio/game-over.mp3",
 
-  // Música única
   music: [
     {
       name: "Trilha sonora",
