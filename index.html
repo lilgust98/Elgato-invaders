@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d1b">
+<meta name="description" content="El Gato Space Invaders — Sherex Edition">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png">
+<title>El Gato Space Invaders — Sherex Edition</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d1b;color:#fff;font-family:system-ui,Arial;touch-action:none}
+body{display:flex;align-items:center;justify-content:center}
+#game{position:relative;width:min(100vw,720px);height:min(100dvh,960px);background:radial-gradient(ellipse at 50% 20%,#17234b,#080b18 70%);overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 5px #000}
+.hud span{background:#101a32d9;border:1px solid #ffffff25;border-radius:10px;padding:7px 10px;font-size:13px}
+#musicbar{position:absolute;top:54px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#101a32e8;border:1px solid #ffffff25;border-radius:12px;padding:5px;max-width:95%;z-index:3}
+#musicName{font-size:11px;max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:1px solid #ffffff35;background:#25375e;color:white;border-radius:9px;padding:8px 10px;font-weight:800}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#050816c9;padding:24px;text-align:center;overflow:auto;z-index:5}
+.panel{max-width:440px;width:100%;background:#111b35;border:1px solid #ffffff30;border-radius:20px;padding:22px;box-shadow:0 15px 60px #0009}
+.panel h1{font-size:clamp(25px,7vw,42px);margin:0 0 8px;color:#8feaff}
+.panel p{line-height:1.45;color:#d4def7}
+.primary{background:#14a6c9;color:#00121b;border:0;font-size:18px;padding:13px 24px}
+.small{font-size:12px;color:#9eafd4}
+#install{display:none}
+#controls{position:absolute;bottom:16px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none;z-index:4}
+.pad{display:flex;gap:8px;pointer-events:auto}
+.control{width:66px;height:66px;border-radius:16px;background:#263b67e8;border:2px solid #a9c9ff77;font-size:25px;touch-action:none;user-select:none;-webkit-user-select:none}
+#fire{pointer-events:auto;width:82px;height:82px;border-radius:50%;background:#a52e45e8;border-color:#ffb0b9;font-size:15px}
+#gameoverImage{display:none;width:min(100%,300px);max-height:220px;object-fit:contain;border-radius:14px;margin:12px auto;border:2px solid #ffffff30}
+@media(min-width:700px){#controls{bottom:22px}.control{width:72px;height:72px}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="c" width="720" height="960"></canvas>
+  <div class="hud"><span>PONTOS: <b id="score">0</b></span><span>VIDAS: <b id="lives">3</b></span><span>ONDA: <b id="wave">1</b></span></div>
+  <div id="musicbar"><span id="musicName">Faixa 1</span><button id="prev" aria-label="Música anterior">◀</button><button id="toggle" aria-label="Pausar música">Ⅱ</button><button id="next" aria-label="Próxima música">▶</button></div>
+  <div id="controls">
+    <div class="pad"><button class="control" id="left" aria-label="Mover para esquerda">◀</button><button class="control" id="right" aria-label="Mover para direita">▶</button></div>
+    <button class="control" id="fire">ATIRAR</button>
+  </div>
+  <div id="overlay"><div class="panel">
+    <h1 id="overlayTitle">EL GATO<br>SPACE INVADERS</h1>
+    <img id="gameoverImage" alt="Imagem personalizada de Game Over">
+    <p id="overlayText"><b>SHEREX EDITION</b><br>Defenda a galáxia! Mova a nave, atire e sobreviva às ondas.</p>
+    <button class="primary" id="start">JOGAR</button>
+    <p class="small" id="installHint">Instale na tela inicial para jogar como aplicativo.</p>
+    <button id="install">INSTALAR JOGO</button>
+  </div></div>
+  <audio id="music" preload="none"></audio>
+  <audio id="gameoverAudio" preload="none"></audio>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d');
+const W = 720, H = 960;
+
+// AJUSTE OS NOMES ABAIXO PARA BATEREM COM OS ARQUIVOS DA SUA PASTA assets/images.
+const ASSET = {
+  player: './assets/images/player.png',
+  enemies: [
+    './assets/images/enemy1.png',
+    './assets/images/enemy2.png',
+    './assets/images/enemy3.png',
+    './assets/images/enemy4.png'
+  ],
+  playerShot: './assets/images/shot.png',
+  enemyShot: './assets/images/enemyshot.png',
+  gameOverImage: './assets/images/gameover.jpg',
+  gameOverAudio: './assets/audio/game-over.mp3',
+  music: [
+    {name:'Faixa 1',url:'./assets/music/track1.mp3'},
+    {name:'Faixa 2',url:'./assets/music/track2.mp3'},
+    {name:'Faixa 3',url:'./assets/music/track3.mp3'},
+    {name:'Faixa 4',url:'./assets/music/track4.mp3'},
+    {name:'Faixa 5',url:'./assets/music/track5.mp3'}
+  ]
+};
+function loadImage(src) {
+  const img = new Image();
+  img.loaded = false;
+  img.onload = () => img.loaded = true;
+  img.onerror = () => { img.loaded = false; console.warn('Imagem não encontrada:', src); };
+  img.src = src;
+  return img;
+}
+const playerImg = loadImage(ASSET.player);
+const enemyImgs = ASSET.enemies.map(loadImage);
+const playerShotImg = loadImage(ASSET.playerShot);
+const enemyShotImg = loadImage(ASSET.enemyShot);
+
+const music = $('music'), gameoverAudio = $('gameoverAudio');
+let trackIndex = 0, running = false, score = 0, lives = 3, wave = 1;
+let last = 0, enemyDir = 1, enemySpeed = 48, spawnTimer = 0;
+const keys = {left:false,right:false,fire:false};
+const player = {x:W/2,y:H-125,w:58,h:58,cool:0};
+let shots = [], enemyShots = [], enemies = [], particles = [];
+const stars = Array.from({length:100},()=>({x:Math.random()*W,y:Math.random()*H,s:1+Math.random()*2,v:15+Math.random()*50}));
+
+function setTrack(i, autoplay=false) {
+  const tracks = ASSET.music;
+  trackIndex = (i + tracks.length) % tracks.length;
+  music.src = tracks[trackIndex].url;
+  $('musicName').textContent = tracks[trackIndex].name;
+  if (autoplay) music.play().catch(()=>{});
+}
+$('next').onclick = () => setTrack(trackIndex+1,!music.paused);
+$('prev').onclick = () => setTrack(trackIndex-1,!music.paused);
+$('toggle').onclick = () => {
+  if (music.paused) { music.play().catch(()=>{}); $('toggle').textContent='Ⅱ'; }
+  else { music.pause(); $('toggle').textContent='▶'; }
+};
+music.addEventListener('ended',()=>setTrack(trackIndex+1,true));
+setTrack(0);
+
+function makeWave() {
+  enemies = [];
+  const rows = Math.min(3+Math.floor(wave/2),6);
+  for(let r=0;r<rows;r++) for(let c=0;c<8;c++)
+    enemies.push({x:105+c*72,y:125+r*62,w:46,h:40,row:r,type:r%enemyImgs.length});
+  enemySpeed = 42 + wave*8;
+  $('wave').textContent = wave;
+}
+function hud(){ $('score').textContent=score; $('lives').textContent=lives; }
+function reset(){
+  score=0;lives=3;wave=1;shots=[];enemyShots=[];particles=[];
+  player.x=W/2;player.cool=0;enemyDir=1;spawnTimer=.7;
+  makeWave();hud();
+}
+function drawFallbackPlayer(){
+  ctx.save();ctx.translate(player.x,player.y);
+  ctx.fillStyle='#f5c84b';ctx.beginPath();ctx.moveTo(-27,18);ctx.lineTo(-23,-9);ctx.lineTo(-10,-1);ctx.lineTo(0,-22);ctx.lineTo(10,-1);ctx.lineTo(23,-9);ctx.lineTo(27,18);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff0b0';ctx.beginPath();ctx.ellipse(0,7,13,10,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#17213c';ctx.fillRect(-7,3,4,5);ctx.fillRect(4,3,4,5);
+  ctx.fillStyle='#4ce5ff';ctx.fillRect(-5,19,10,12);ctx.restore();
+}
+function drawPlayer(){
+  if(playerImg.loaded) ctx.drawImage(playerImg,player.x-player.w/2,player.y-player.h/2,player.w,player.h);
+  else drawFallbackPlayer();
+}
+function drawEnemy(e){
+  const img=enemyImgs[e.type];
+  if(img && img.loaded){ctx.drawImage(img,e.x-e.w/2,e.y-e.h/2,e.w,e.h);return;}
+  ctx.save();ctx.translate(e.x,e.y);
+  ctx.fillStyle=['#ff6b8a','#b18cff','#62e6ad'][e.type%3];
+  ctx.fillRect(-21,-11,42,22);ctx.fillRect(-14,-17,28,7);
+  ctx.fillRect(-28,-5,8,12);ctx.fillRect(20,-5,8,12);
+  ctx.fillStyle='#10152b';ctx.fillRect(-11,-4,6,6);ctx.fillRect(5,-4,6,6);ctx.restore();
+}
+function drawShot(s, img, color){
+  if(img && img.loaded) ctx.drawImage(img,s.x-s.w/2,s.y-s.h/2,s.w*2,s.h*2);
+  else {ctx.fillStyle=color;ctx.fillRect(s.x-s.w/2,s.y-s.h/2,s.w,s.h);}
+}
+function burst(x,y){for(let i=0;i<10;i++)particles.push({x,y,vx:(Math.random()-.5)*180,vy:(Math.random()-.5)*180,t:.45});}
+function collide(a,b){return Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.y-b.y)<(a.h+b.h)/2;}
+function gameOver(){
+  running=false;music.pause();
+  gameoverAudio.src=ASSET.gameOverAudio;gameoverAudio.currentTime=0;
+  gameoverAudio.play().catch(()=>{});
+  $('overlayTitle').textContent='GAME OVER';
+  $('overlayText').innerHTML=`Você fez <b>${score}</b> pontos e chegou à onda <b>${wave}</b>.`;
+  const img=$('gameoverImage');img.style.display='block';img.src=ASSET.gameOverImage;
+  img.onerror=()=>img.style.display='none';
+  $('start').textContent='REINICIAR';$('installHint').style.display='none';
+  $('overlay').style.display='flex';
+}
+function update(dt){
+  stars.forEach(s=>{s.y+=s.v*dt;if(s.y>H){s.y=0;s.x=Math.random()*W;}});
+  if(keys.left)player.x-=330*dt;
+  if(keys.right)player.x+=330*dt;
+  player.x=Math.max(35,Math.min(W-35,player.x));
+  player.cool-=dt;
+  if(keys.fire && player.cool<=0){
+    shots.push({x:player.x,y:player.y-30,w:9,h:24});player.cool=.23;
+  }
+  shots.forEach(s=>s.y-=610*dt);shots=shots.filter(s=>s.y>-30);
+  let edge=false;
+  enemies.forEach(e=>{e.x+=enemyDir*enemySpeed*dt;if(e.x>W-45||e.x<45)edge=true;});
+  if(edge){enemyDir*=-1;enemies.forEach(e=>e.y+=22);}
+  spawnTimer-=dt;
+  if(spawnTimer<=0&&enemies.length){
+    const e=enemies[Math.floor(Math.random()*enemies.length)];
+    enemyShots.push({x:e.x,y:e.y+20,w:12,h:22});
+    spawnTimer=Math.max(.25,1.15-wave*.045);
+  }
+  enemyShots.forEach(s=>s.y+=260*dt);enemyShots=enemyShots.filter(s=>s.y<H+30);
+  for(let i=shots.length-1;i>=0;i--){
+    let hit=false;
+    for(let j=enemies.length-1;j>=0;j--){
+      if(collide(shots[i],enemies[j])){
+        burst(enemies[j].x,enemies[j].y);enemies.splice(j,1);
+        score+=10;shots.splice(i,1);hit=true;break;
+      }
+    }
+    if(hit)continue;
+  }
+  for(let i=enemyShots.length-1;i>=0;i--){
+    if(collide(enemyShots[i],player)){
+      enemyShots.splice(i,1);lives--;burst(player.x,player.y);hud();
+      if(lives<=0){gameOver();return;}
+    }
+  }
+  if(enemies.some(e=>e.y>player.y-50)){gameOver();return;}
+  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;});
+  particles=particles.filter(p=>p.t>0);
+  if(!enemies.length){wave++;makeWave();enemyShots=[];}
+  hud();
+}
+function render(){
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#090d1b';ctx.fillRect(0,0,W,H);
+  stars.forEach(s=>{ctx.fillStyle='#a9c9ff';ctx.globalAlpha=.35+s.s*.2;ctx.fillRect(s.x,s.y,s.s,s.s);});
+  ctx.globalAlpha=1;
+  enemies.forEach(drawEnemy);
+  shots.forEach(s=>drawShot(s,playerShotImg,'#70f5ff'));
+  enemyShots.forEach(s=>drawShot(s,enemyShotImg,'#ff9b63'));
+  particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.t*2);ctx.fillStyle='#ffd36b';ctx.fillRect(p.x,p.y,5,5);});
+  ctx.globalAlpha=1;drawPlayer();
+}
+function loop(t){
+  const dt=Math.min((t-last)/1000||0,.04);last=t;
+  if(running)update(dt);
+  render();requestAnimationFrame(loop);
+}
+function bindHold(id,key){
+  const el=$(id);
+  const down=e=>{e.preventDefault();keys[key]=true;try{el.setPointerCapture(e.pointerId);}catch(_){}};
+  const up=e=>{e.preventDefault();keys[key]=false;};
+  el.addEventListener('pointerdown',down);
+  ['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(ev=>el.addEventListener(ev,up));
+}
+bindHold('left','left');bindHold('right','right');bindHold('fire','fire');
+
+addEventListener('keydown',e=>{
+  if(['ArrowLeft','a','A'].includes(e.key)){keys.left=true;e.preventDefault();}
+  if(['ArrowRight','d','D'].includes(e.key)){keys.right=true;e.preventDefault();}
+  if(e.code==='Space'){keys.fire=true;e.preventDefault();}
+});
+addEventListener('keyup',e=>{
+  if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;
+  if(['ArrowRight','d','D'].includes(e.key))keys.right=false;
+  if(e.code==='Space')keys.fire=false;
+});
+$('start').onclick=()=>{
+  gameoverAudio.pause();gameoverAudio.currentTime=0;
+  $('gameoverImage').style.display='none';
+  $('overlayTitle').innerHTML='EL GATO<br>SPACE INVADERS';
+  $('overlayText').innerHTML='<b>SHEREX EDITION</b><br>Defenda a galáxia!';
+  $('installHint').style.display='block';$('start').textContent='JOGAR';
+  $('overlay').style.display='none';reset();running=true;
+  music.play().catch(()=>{});
+};
+reset();requestAnimationFrame(loop);
+
+let deferredPrompt=null;
+addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;$('install').style.display='inline-block';
+});
+$('install').onclick=async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();await deferredPrompt.userChoice;
+  deferredPrompt=null;$('install').style.display='none';
+};
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(console.error));
+}
+})();
+</script>
+</body>
+</html>
