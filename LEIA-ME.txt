@@ -1,0 +1,26 @@
+ARQUIVOS CORRIGIDOS — EL GATO INVADERS
+
+Substitua na raiz do repositório:
+- index.html
+- config.js
+- game.js
+- service-worker.js
+
+Sprites esperados (respeite maiúsculas/minúsculas):
+assets/images/player.png
+assets/images/enemy1.png
+assets/images/enemy2.png
+assets/images/enemy3.png
+assets/images/enemy4.png
+assets/images/shot.png
+assets/images/enemyshot.png
+assets/images/gameover.jpg
+
+O projeto usa fallback desenhado no Canvas se algum sprite não for encontrado.
+Depois do commit:
+1. Abra o GitHub Pages com internet.
+2. Atualize a página. Se estiver instalado como PWA, feche e abra novamente.
+3. O cache foi alterado para v2 para solicitar os novos arquivos.
+
+Se uma imagem continuar sem aparecer, confira se ela está exatamente no caminho indicado.
+Os nomes diferenciam maiúsculas de minúsculas.
