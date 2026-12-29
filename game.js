@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const canvas = $("c"), ctx = canvas.getContext("2d");
 const W = 720, H = 960, assets = window.GAME_ASSETS || {};
+  const overlay=document.getElementById('overlay');
 const music = $("music"), gameoverAudio = $("gameoverAudio");
 
 function loadImage(path, label) {
